@@ -1,17 +1,17 @@
 # 0004. Dictionary and frequency data sources
 
-- Status: Accepted (Volubilis: pending confirmation of the license file in the release archive)
+- Status: Accepted (Volubilis license confirmed 2026-12-02, ADR 0018)
 - Date: 2026-10-16
 - Evidence: docs/spikes.md §4
 
 ## Decision
 
-| Role                                                       | Source                                                                         | License                   |
-| ---------------------------------------------------------- | ------------------------------------------------------------------------------ | ------------------------- |
-| Base dictionary (glosses, POS, pronunciation, classifiers) | English Wiktionary Thai entries via kaikki.org / wiktextract                   | CC BY-SA 4.0 + GFDL       |
-| Supplementary glosses / romanization                       | Volubilis (F. Bastien)                                                         | CC BY-SA 4.0 (to confirm) |
-| Frequency rank                                             | PyThaiNLP `tnc_freq.txt` (Thai National Corpus), tie-break with `ttc_freq.txt` | CC0-1.0                   |
-| Segmentation evaluation only (not shipped)                 | wisesight-1000                                                                 | CC0-1.0                   |
+| Role                                                       | Source                                                                         | License             |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------ | ------------------- |
+| Base dictionary (glosses, POS, pronunciation, classifiers) | English Wiktionary Thai entries via kaikki.org / wiktextract                   | CC BY-SA 4.0 + GFDL |
+| Supplementary glosses / romanization                       | Volubilis (F. Bastien)                                                         | CC BY-SA 4.0        |
+| Frequency rank                                             | PyThaiNLP `tnc_freq.txt` (Thai National Corpus), tie-break with `ttc_freq.txt` | CC0-1.0             |
+| Segmentation evaluation only (not shipped)                 | wisesight-1000                                                                 | CC0-1.0             |
 
 **Not used in v1:** LEXiTRON (conflicting/unspecified license statements across NECTEC catalogs),
 wordfreq (no Thai).

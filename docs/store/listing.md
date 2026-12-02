@@ -57,7 +57,7 @@ Your data stays yours
 Works on YouTube videos that have Thai subtitles, made by the uploader or generated automatically. Videos without Thai subtitles are not supported.
 
 Free and open source (GNU AGPL v3): https://github.com/Nexcod/phasa
-Dictionary: English Wiktionary (CC BY-SA 4.0). Phasa is not affiliated with YouTube or OpenAI.
+Dictionaries: English Wiktionary and Volubilis (CC BY-SA 4.0). Phasa is not affiliated with YouTube or OpenAI.
 ```
 
 **Graphic assets** (`docs/store/`, see its README):

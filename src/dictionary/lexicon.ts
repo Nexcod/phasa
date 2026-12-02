@@ -6,7 +6,7 @@ import type { TokenizerLexicon } from '../thai/tokenizer';
 
 /** What the service worker keeps in memory: headwords plus the compositional ones' parts. */
 export interface LexiconSnapshot {
-  /** Every dictionary headword, compositional ones included. */
+  /** Every dictionary headword that is a tokenizer unit, compositional ones included. */
   words: string[];
   /** Compositional headwords (src/thai/convention.ts) → parts. */
   parts: Record<string, string[]>;
@@ -14,13 +14,15 @@ export interface LexiconSnapshot {
   ranks: Record<string, number>;
 }
 
+/** The tokenizer's units among the entries: lookup-only entries (ADR 0018) are left out. */
 export function snapshotFromEntries(
-  entries: Iterable<{ thai: string; parts?: string[]; freqRank?: number }>,
+  entries: Iterable<{ thai: string; parts?: string[]; freqRank?: number; lookupOnly?: true }>,
 ): LexiconSnapshot {
   const words: string[] = [];
   const parts: Record<string, string[]> = {};
   const ranks: Record<string, number> = {};
   for (const entry of entries) {
+    if (entry.lookupOnly) continue;
     words.push(entry.thai);
     if (entry.parts) parts[entry.thai] = entry.parts;
     if (entry.freqRank !== undefined) ranks[entry.thai] = entry.freqRank;

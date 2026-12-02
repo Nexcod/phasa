@@ -1,13 +1,19 @@
 {
-  "version": "42b77dc51d65c8b2",
-  "builtAt": "2026-11-01",
-  "entries": 17367,
+  "version": "93b7905319d9e098",
+  "builtAt": "2026-12-02",
+  "entries": 98968,
   "sources": [
     {
       "name": "kaikki.org Thai (wiktextract)",
       "url": "https://kaikki.org/dictionary/Thai/kaikki.org-dictionary-Thai.jsonl",
       "retrievedAt": "2026-11-01",
       "sha256": "a9afaf7191a4e2d9d976a893a58fb68039bce657784ca8af7cab48d35e0a2e66"
+    },
+    {
+      "name": "Volubilis Database (Belisan): VOLUBILIS Database · Multilingual Thai Database Tha-Eng-Fra · v. 26.3 (Nov. 2026) · 115467 entr. · https://belisan-volubilis.blogspot.com/",
+      "url": "https://downloads.sourceforge.net/project/belisan/VOLUBILIS%20Database.xlsx",
+      "retrievedAt": "2026-12-02",
+      "sha256": "69108b92fed8c17b45d3b168a236f54bb3541d98663917fb4ecb75e77613287d"
     },
     {
       "name": "PyThaiNLP tnc_freq.txt",

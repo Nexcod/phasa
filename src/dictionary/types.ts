@@ -78,6 +78,11 @@ export interface DictEntry {
    * the tokenizer keeps these parts apart, e.g. `ไม่มี` → `['ไม่', 'มี']`.
    */
   parts?: string[];
+  /**
+   * In the dictionary for lookups, but not a tokenizer unit: a Volubilis
+   * expression such as `กินข้าวหรือยัง` (ADR 0018).
+   */
+  lookupOnly?: true;
   source: DictSource[];
 }
 
