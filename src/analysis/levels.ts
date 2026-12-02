@@ -18,7 +18,7 @@ export function comprehensionOf(coverage: number): Comprehension {
   return 'too-hard';
 }
 
-interface Anchor {
+export interface Anchor {
   feature: keyof VideoFeatures;
   /** Feature value scored 0 (A1) … value scored 5 (C2); linear in between, clamped. */
   a1: number;
@@ -43,8 +43,8 @@ export const LEVEL_ANCHORS: readonly Anchor[] = [
 /** Below this many counted tokens the level says more about chance than about the video. */
 export const MIN_TOKENS_FOR_LEVEL = 30;
 
-/** How the words are delivered: speech rate and line length. */
-const DELIVERY: ReadonlySet<keyof VideoFeatures> = new Set(['speechRate', 'avgCueLength']);
+/** How the words are delivered: speech rate and line length (the cap of ADR 0013). */
+export const DELIVERY: ReadonlySet<keyof VideoFeatures> = new Set(['speechRate', 'avgCueLength']);
 
 /** The level may be at most this much above the delivery's. */
 export const DELIVERY_CAP = 1;
@@ -58,14 +58,17 @@ function weightedScore(features: VideoFeatures, anchors: readonly Anchor[]): num
     total += score * weight;
     weights += weight;
   }
-  return total / weights;
+  return weights > 0 ? total / weights : 0;
 }
 
 /** Score of the delivery alone, on the 0 (A1) … 5 (C2) scale. */
-export function deliveryScore(features: VideoFeatures): number {
+export function deliveryScore(
+  features: VideoFeatures,
+  anchors: readonly Anchor[] = LEVEL_ANCHORS,
+): number {
   return weightedScore(
     features,
-    LEVEL_ANCHORS.filter((anchor) => DELIVERY.has(anchor.feature)),
+    anchors.filter((anchor) => DELIVERY.has(anchor.feature)),
   );
 }
 
@@ -73,13 +76,25 @@ export function deliveryScore(features: VideoFeatures): number {
  * Level score on the 0 (A1) … 5 (C2) scale. Capped by the delivery: a slow word list ("Bear —
  * หมี — Elephant — ช้าง") is for beginners however rare its nouns are in written Thai, which is
  * where the frequency ranks come from; a weighted mean alone can't express that.
+ *
+ * `anchors` and `cap` default to the shipped model; scripts/calibrate-levels.ts passes others to
+ * try a calibrated one.
  */
-export function levelScore(features: VideoFeatures): number {
-  return Math.min(weightedScore(features, LEVEL_ANCHORS), deliveryScore(features) + DELIVERY_CAP);
+export function levelScore(
+  features: VideoFeatures,
+  anchors: readonly Anchor[] = LEVEL_ANCHORS,
+  cap: number = DELIVERY_CAP,
+): number {
+  return Math.min(weightedScore(features, anchors), deliveryScore(features, anchors) + cap);
+}
+
+/** The level a score rounds to. */
+export function levelOfScore(score: number): Level {
+  const index = Math.min(LEVELS.length - 1, Math.max(0, Math.round(score)));
+  return LEVELS[index] ?? 'A1';
 }
 
 export function estimateLevel(features: VideoFeatures): Level | null {
   if (features.tokens < MIN_TOKENS_FOR_LEVEL) return null;
-  const index = Math.min(LEVELS.length - 1, Math.max(0, Math.round(levelScore(features))));
-  return LEVELS[index] ?? null;
+  return levelOfScore(levelScore(features));
 }
