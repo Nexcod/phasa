@@ -35,7 +35,7 @@ without Thai subtitles are not supported.
 
 ## Install
 
-- **Chrome Web Store:** under review; the link follows here once it is published.
+- **Chrome Web Store:** not submitted yet; the link follows here once it is published.
 - **From a release:** download `phasa-<version>-chrome.zip` from
   [Releases](https://github.com/Nexcod/phasa/releases) and unzip it. In Chrome open
   `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and choose the unzipped
