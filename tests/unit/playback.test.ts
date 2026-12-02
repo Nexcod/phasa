@@ -101,6 +101,29 @@ describe('PlaybackSync', () => {
     expect(video.paused).toBe(true);
   });
 
+  it('keeps the playing cue armed when refreshed mid-line (session or player update)', async () => {
+    const { video, sync } = setup({ autoPause: true });
+    await video.play();
+    video.frame(1100);
+    sync.refresh();
+    video.frame(2000);
+    expect(video.paused).toBe(false);
+    video.frame(3000 - AUTO_PAUSE_LEAD_MS);
+    expect(video.paused).toBe(true);
+  });
+
+  it('does not re-arm on refresh right at the end of the line', async () => {
+    const { video, sync } = setup({ autoPause: true });
+    await video.play();
+    video.frame(1100);
+    video.frame(2950);
+    expect(video.paused).toBe(true);
+    await video.play();
+    sync.refresh();
+    video.frame(2960);
+    expect(video.paused).toBe(false);
+  });
+
   it('re-arms when a cue is repeated while playing', async () => {
     const { video } = setup({ autoPause: true });
     await video.play();
