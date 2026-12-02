@@ -115,8 +115,8 @@ browser. Text goes to OpenAI only when you sign in and ask for an AI answer. Det
 
 **After phase 7**, with the owner's or a native speaker's input: native-speaker review of the
 segmentation gold set ([guide](docs/segmentation-review/GUIDE.md)), level calibration on 30–50
-hand-rated videos ([guide](docs/level-calibration/GUIDE.md), `tests/fixtures/levels.csv`, ADR 0011), Volubilis as a second dictionary
-(ADR 0010).
+hand-rated videos ([guide](docs/level-calibration/GUIDE.md), `tests/fixtures/levels.csv`, ADR 0011).
+Volubilis is in as a second dictionary (ADR 0018).
 
 ## Development
 

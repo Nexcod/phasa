@@ -106,7 +106,7 @@ Chromium 156's ICU segments every gold line exactly like Node's (`tests/e2e/icu.
 
 ## Deferred
 
-- **Volubilis** (ADR 0004's supplementary source): not before the plan's phases are done (after
+- **Volubilis** (ADR 0004's supplementary source) — **done in ADR 0018** (2026-12-02): not before the plan's phases are done (after
   phase 7, with the "after v1" work). Wiktionary is enough for now: F1 0.963 on real cues, 4 088 of
   the 5 000 most frequent words, pronunciation for 99 % of headwords. When it is picked up:
   1. **License.** Download the current release from SourceForge (project `belisan`) and read the

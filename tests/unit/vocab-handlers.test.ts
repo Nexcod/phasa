@@ -75,6 +75,8 @@ describe('dictionary loading', () => {
     await first.handlers['dict/lookup']({ words: ['ภาษา'] }, CTX);
     await first.handlers['dict/lookup']({ words: ['ไทย'] }, CTX);
     expect(first.file).toHaveBeenCalledTimes(1);
+    // The rows go to IndexedDB in the background; the version is stored once they are in.
+    await vi.waitFor(async () => expect(await first.db.meta.get('dictionary')).toBeDefined());
     expect(await first.db.dict.count()).toBe(DICT.entries.length);
 
     // A restarted service worker with the same version reads the snapshot instead.

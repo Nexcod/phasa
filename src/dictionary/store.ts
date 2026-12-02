@@ -2,13 +2,15 @@
  * The dictionary in the service worker (docs/plan.md §6): the packaged
  * data/dict.json is loaded into the IndexedDB `dict` table once per dictionary
  * version; the tokenizer's lexicon snapshot is kept beside it in `meta`, so a
- * restarted service worker reads one row instead of 17 000.
+ * restarted service worker reads one row instead of every entry.
  */
 import type { PhasaDb } from '../db/db';
 import { snapshotFromEntries, type LexiconSnapshot } from './lexicon';
 import type { DictEntry, DictFile, DictMeta } from './types';
 
 const META_KEY = 'dictionary';
+/** Rows per transaction when a new dictionary version is written. */
+const WRITE_CHUNK = 500;
 
 interface StoredDictionary {
   version: string;
@@ -41,6 +43,8 @@ export interface DictionaryStore {
   lexicon(): Promise<LexiconSnapshot>;
   /** Dictionary entries of the given headwords that exist. */
   entries(words: Iterable<string>): Promise<Map<string, DictEntry>>;
+  /** Resolves once a newly loaded dictionary is in IndexedDB (tests, backups). */
+  settled(): Promise<void>;
 }
 
 export function createDictionaryStore(
@@ -49,6 +53,26 @@ export function createDictionaryStore(
   now: () => number = Date.now,
 ): DictionaryStore {
   let loading: Promise<LexiconSnapshot> | null = null;
+  /**
+   * A new dictionary version while it is being written to IndexedDB: ~100 000 rows take seconds,
+   * so lookups are served from memory meanwhile instead of waiting (ADR 0018).
+   */
+  let pending: Map<string, DictEntry> | null = null;
+  let writing: Promise<void> | null = null;
+
+  async function write(file: DictFile, value: StoredDictionary): Promise<void> {
+    const database = db();
+    // The version is stored last, so a write cut short (the worker stopped) is redone next start.
+    // Small transactions with a pause between them: cloning ~100 000 rows in one go would hold
+    // the worker's thread for seconds and stall captions, lookups and restores meanwhile.
+    await database.meta.delete(META_KEY);
+    await database.dict.clear();
+    for (let start = 0; start < file.entries.length; start += WRITE_CHUNK) {
+      await database.dict.bulkPut(file.entries.slice(start, start + WRITE_CHUNK));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+    await database.meta.put({ key: META_KEY, value });
+  }
 
   async function load(): Promise<LexiconSnapshot> {
     const database = db();
@@ -60,11 +84,16 @@ export function createDictionaryStore(
     const snapshot = snapshotFromEntries(file.entries);
     const value: StoredDictionary = { version: file.meta.version, loadedAt: now(), snapshot };
     // Packaged entries only for now; AI-sourced entries (phase 5) will need to survive this.
-    await database.transaction('rw', database.dict, database.meta, async () => {
-      await database.dict.clear();
-      await database.dict.bulkPut(file.entries);
-      await database.meta.put({ key: META_KEY, value });
-    });
+    pending = new Map(file.entries.map((entry) => [entry.thai, entry]));
+    writing = write(file, value)
+      .catch((error: unknown) => {
+        loading = null; // the next call loads again
+        console.error('[phasa] dictionary write failed', error);
+      })
+      .finally(() => {
+        pending = null;
+        writing = null;
+      });
     return snapshot;
   }
 
@@ -79,13 +108,25 @@ export function createDictionaryStore(
     async entries(words) {
       await store.lexicon();
       const keys = [...new Set(words)];
-      const rows = await db().dict.bulkGet(keys);
       const found = new Map<string, DictEntry>();
+      const inMemory = pending;
+      if (inMemory) {
+        for (const key of keys) {
+          const entry = inMemory.get(key);
+          if (entry) found.set(key, entry);
+        }
+        return found;
+      }
+      const rows = await db().dict.bulkGet(keys);
       rows.forEach((row, index) => {
         const key = keys[index];
         if (row && key !== undefined) found.set(key, row);
       });
       return found;
+    },
+    async settled() {
+      await store.lexicon();
+      await writing;
     },
   };
   return store;
