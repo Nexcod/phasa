@@ -106,8 +106,12 @@ gold set splits (`คนเรา`, `ตัวเรา`, `ตอนแรก`, 
 
 ## Consequences
 
-- Every installed copy reloads the dictionary once (new version); the service worker now writes
-  ~99 k rows instead of ~17 k into `dict` and keeps a ~41 k-word lexicon snapshot.
+- Every installed copy reloads the dictionary once (new version). Writing ~99 k rows into `dict`
+  took 5 s in one transaction in headless Chromium and held the worker's thread, which stalled
+  captions and restores in the e2e suite. The store (src/dictionary/store.ts) now returns the
+  lexicon right after parsing (~0.3 s), answers lookups from memory while it writes in
+  transactions of 500 rows with a pause between them, and stores the version only once all rows
+  are in, so a write cut short is redone on the next start.
 - A lookup-only headword is not in the snapshot, so its lookup also shows its parts.
 - Volubilis entries have no dictionary pronunciation: the popup falls back to the parts' entries
   or the spelling rules, labelled "approximate". `THAIPHON` has tones and syllables and could give
