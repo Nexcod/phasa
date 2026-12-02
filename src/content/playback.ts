@@ -58,10 +58,16 @@ export class PlaybackSync {
     return this.activeIndex;
   }
 
-  /** Recompute now, e.g. after the cues changed. */
+  /**
+   * Recompute now, e.g. after the cues changed. The line playing stays armed: a session or player
+   * update in the middle of a line (the English track arriving, the controls changing) must not
+   * cancel its auto-pause.
+   */
   refresh(): void {
     this.armedIndex = -1;
-    this.update();
+    const mediaMs = this.video.currentTime * 1000;
+    this.update(mediaMs);
+    this.arm(mediaMs);
   }
 
   stop(): void {

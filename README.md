@@ -35,7 +35,7 @@ without Thai subtitles are not supported.
 
 ## Install
 
-- **Chrome Web Store:** under review; the link follows here once it is published.
+- **Chrome Web Store:** not submitted yet; the link follows here once it is published.
 - **From a release:** download `phasa-<version>-chrome.zip` from
   [Releases](https://github.com/Nexcod/phasa/releases) and unzip it. In Chrome open
   `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and choose the unzipped
@@ -115,8 +115,8 @@ browser. Text goes to OpenAI only when you sign in and ask for an AI answer. Det
 
 **After phase 7**, with the owner's or a native speaker's input: native-speaker review of the
 segmentation gold set ([guide](docs/segmentation-review/GUIDE.md)), level calibration on 30–50
-hand-rated videos (`tests/fixtures/levels.csv`, ADR 0011). Volubilis is in as a second dictionary
-(ADR 0018).
+hand-rated videos ([guide](docs/level-calibration/GUIDE.md), `tests/fixtures/levels.csv`, ADR 0011).
+Volubilis is in as a second dictionary (ADR 0018).
 
 ## Development
 

@@ -90,7 +90,10 @@ function isLevel(value: string): value is Level {
 
 /** Rows of the file; throws on a malformed line so a bad paste fails the test loudly. */
 export function parseCalibration(text: string): CalibrationRow[] {
-  const lines = text.split(/\r?\n/u).filter((line) => line.trim() !== '' && !line.startsWith('#'));
+  const lines = text
+    .replace(/^\uFEFF/u, '')
+    .split(/\r?\n/u)
+    .filter((line) => line.trim() !== '' && !line.startsWith('#'));
   const [header, ...rows] = lines;
   if (header !== CALIBRATION_COLUMNS.join(',')) throw new Error('levels.csv: unexpected header');
   return rows.map((line, index) => {
