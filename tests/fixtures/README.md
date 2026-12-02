@@ -117,7 +117,9 @@ features the estimate uses — `tokens`, `outside1000`, `outside3000`, `outside5
 `outside10000` (shares of counted words outside the N most frequent), `speechRate` (syllables per
 second), `avgCueLength` (words per line) — and a free `note`.
 
-To add a video: watch it in a development build (`npm run dev`), open the side panel, expand the
-analysis and click **Copy calibration row**. Paste the line here and fill in `level` (and `note`,
-e.g. "news, studio", "kids' song"). Rate the language, not the topic: speed, vocabulary, how much
-a learner at that level would follow.
+How to choose and rate the videos, and how to check and refit the estimate
+(`npm run levels:calibrate`): [docs/level-calibration/GUIDE.md](../../docs/level-calibration/GUIDE.md).
+In short: run `WXT_BLIND_LEVEL=1 npm run dev` (the level stays hidden), rate the video, then in the
+side panel expand the analysis and click **Copy calibration row**. Paste the line here and fill in
+`level` and `note` (tags separated by `;`, e.g. `news; manual`, `kids; song; auto`). Rate the
+language, not the topic: speed, vocabulary, how much a learner at that level would follow.

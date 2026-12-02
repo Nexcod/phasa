@@ -22,6 +22,13 @@ const LEGEND: Readonly<Record<Segment, MessageKey>> = {
   new: 'analysisNew',
 };
 
+/**
+ * Development builds started with `WXT_BLIND_LEVEL=1 npm run dev` hide the estimated level, so
+ * videos can be rated for tests/fixtures/levels.csv without seeing the guess first
+ * (docs/level-calibration/GUIDE.md).
+ */
+const BLIND_LEVEL = import.meta.env.DEV && import.meta.env.WXT_BLIND_LEVEL === '1';
+
 /** Whole percent, rounded down: "100 %" only when every word is known. */
 export function percent(share: number): string {
   return String(Math.floor(share * 100 + 1e-9));
@@ -147,7 +154,7 @@ function AnalysisDetails({ analysis, markNew }: { analysis: VideoAnalysis; markN
           {t(COMPREHENSION[analysis.comprehension])}
         </p>
       )}
-      {analysis.level && (
+      {analysis.level && !BLIND_LEVEL && (
         <p className="phasa-analysis__note">{t('analysisLevel', analysis.level)}</p>
       )}
       {features.tokens > 0 && (
@@ -300,7 +307,7 @@ export function AnalysisCard({
         aria-expanded={open}
         onClick={() => setOpen((current) => !current)}
       >
-        {analysis.level && (
+        {analysis.level && !BLIND_LEVEL && (
           <span className="phasa-analysis__level" title={t('analysisLevelTitle')}>
             {analysis.level}
           </span>

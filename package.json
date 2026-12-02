@@ -33,7 +33,8 @@
     "data:dict": "tsx scripts/build-dictionary.ts",
     "seg:eval": "tsx scripts/eval-segmentation.ts",
     "seg:review:export": "tsx scripts/seg-review.ts export",
-    "seg:review:import": "tsx scripts/seg-review.ts import"
+    "seg:review:import": "tsx scripts/seg-review.ts import",
+    "levels:calibrate": "tsx scripts/calibrate-levels.ts"
   },
   "dependencies": {
     "dexie": "^4.4.6",
