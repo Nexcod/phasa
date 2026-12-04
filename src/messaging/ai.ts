@@ -2,6 +2,7 @@
  * AI and account types shared by every context (docs/plan.md §8). Nothing here carries a
  * credential: tokens and API keys stay in the service worker (src/auth, src/ai).
  */
+import type { ProcessedTrack } from '../captions/types';
 import type { Tone } from '../thai/types';
 
 /** Where AI requests are billed (docs/plan.md §8.5). */
@@ -159,6 +160,19 @@ export type SignInFailure =
 export type SignInResult =
   | { ok: true; email?: string; planUsage: boolean }
   | { ok: false; reason: SignInFailure; detail?: string };
+
+/** A video's Thai track formatted by AI (ADR 0019): its lines and their English. */
+export type FormatCaptionsResult =
+  | { status: 'ok'; thai: ProcessedTrack; english: ProcessedTrack; cached: boolean }
+  | { status: 'error'; error: AiErrorInfo }
+  /** More text than `MAX_CHUNKS` requests hold. */
+  | { status: 'too-long' };
+
+/** Characters of the track formatted so far. */
+export interface FormatProgress {
+  done: number;
+  total: number;
+}
 
 /** ChatGPT settings → Usage (OpenAI's UI/UX guidelines: "Manage usage"). */
 export const MANAGE_USAGE_URL = 'https://chatgpt.com/settings/usage';

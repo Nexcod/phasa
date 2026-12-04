@@ -139,7 +139,21 @@ describe('processTrack on a real asr track', () => {
     for (let i = 1; i < thai.cues.length; i++) {
       expect(thai.cues[i]!.startMs).toBeGreaterThanOrEqual(thai.cues[i - 1]!.endMs);
     }
-    expect(thai.cues[0]).toEqual({ startMs: 40, endMs: 2080, text: 'สวัสดีครับผมโอจอยจอยจ' });
+    // Word times from json3 `tOffsetMs`, as offsets into the text: สวัสดี|ครับ|ผม|โอ|จอย|จอย|จ.
+    expect(thai.cues[0]).toEqual({
+      startMs: 40,
+      endMs: 2080,
+      text: 'สวัสดีครับผมโอจอยจอยจ',
+      times: [
+        [0, 40],
+        [6, 320],
+        [10, 399],
+        [12, 760],
+        [14, 960],
+        [17, 1240],
+        [20, 1480],
+      ],
+    });
   });
 
   it('marks machine translations with their source track', () => {

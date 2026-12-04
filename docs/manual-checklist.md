@@ -11,6 +11,33 @@ docs/spikes.md §1), so these checks run by hand in a normal Chrome profile with
       shows datacenter IPs, including CI runners, a bot check instead of the video
       ([ADR 0009](decisions/0009-network-e2e-runs-locally.md)).
 
+## AI-formatted subtitles (ADR 0019)
+
+What the e2e fake can't show: a real model's lines, boundaries and English, timing on real
+auto-generated tracks, and how long a long video takes. Production build, signed in with a ChatGPT
+plan, the service worker's DevTools open on its Network tab. Use one auto-generated and one
+uploader-made video from `tests/e2e/videos.ts`, and one video over 20 minutes. Accepting ADR 0019
+needs all items.
+
+- [ ] **Switch.** Side panel → AI-formatted subtitles: the bar fills, then the transcript and the
+      subtitles over the video change together; the English line is the AI's. No requests to
+      OpenAI before the switch, one per part after it (about 1 200 characters each).
+- [ ] **No changed word.** Read ten lines of each video against YouTube's own subtitles (switch
+      off): every word is there, none added, none respelled.
+- [ ] **Lines.** Words cut between YouTube's lines are whole again; a line holds one thought and
+      is no wall of text over the video; no line stays up over a long silence.
+- [ ] **Timing.** On the auto-generated video, a line appears when its first word is spoken (±
+      0.3 s); A/D and the transcript's clicks land on the right line.
+- [ ] **Words.** Hover and click words in a formatted line: boundaries look right; a boundary fix
+      and a saved phrase still apply.
+- [ ] **Again.** Reload: the switch is still on and the formatting appears at once, with no
+      request to OpenAI. Another video starts with the switch off. Switch off: YouTube's lines
+      come back at once.
+- [ ] **Long video.** Write down the time to format the 20-minute video. While it runs, "Explain
+      in context" in a word popup still answers.
+- [ ] **Errors.** Sign out and turn the switch on: the error points to the settings and the
+      switch goes back off.
+
 ## Phase 7 — release
 
 The release pass of plan §13 on the package users get. Push main, tag `v1.0.0` and push the tag

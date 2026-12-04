@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { EXPLAIN_WORD } from '@/src/ai/prompts/explain-word';
+import { FORMAT_CAPTIONS } from '@/src/ai/prompts/format-captions';
 import { TRANSLATE_CUE } from '@/src/ai/prompts/translate-cue';
 import { TAB_RATE_LIMIT } from '@/src/ai/service';
 import type { AiProgress, ExplainWordParams, WordExplanation } from '@/src/messaging/ai';
 import { createAiHarness, type AiHarness } from '../helpers/ai-harness';
-import { API_KEY, LINE_ANSWER, WORD_ANSWER } from '../helpers/fake-openai';
+import { API_KEY, LINE_ANSWER, WORD_ANSWER, fakeFormatAnswer } from '../helpers/fake-openai';
 
 const PARAMS: ExplainWordParams = {
   word: 'เรื่อง',
@@ -232,6 +233,28 @@ describe('AI service', () => {
       error: { code: 'bad-output' },
     });
     expect(responsesCalls(h)).toHaveLength(2);
+  });
+
+  it('asks a formatting that changed the text again once, and never caches it', async () => {
+    await h.signIn();
+    h.openai.options.formatAnswer = () => ({ lines: [{ th: 'อะไร|ก็|ไม่|รู้', en: '' }] });
+    const params = { videoTitle: '', cues: [{ text: 'สวัสดีครับ', startMs: 0, endMs: 1000 }] };
+    expect(await h.ai.run(FORMAT_CAPTIONS, params)).toMatchObject({
+      status: 'error',
+      error: { code: 'bad-output', detail: 'the text differs from the subtitles' },
+    });
+    expect(responsesCalls(h)).toHaveLength(2);
+    h.openai.options.formatAnswer = fakeFormatAnswer;
+    expect(await h.ai.run(FORMAT_CAPTIONS, params)).toMatchObject({
+      status: 'ok',
+      cached: false,
+      value: { lines: [{ th: 'สวัสดี|ครับ', en: 'EN: สวัสดีครับ' }] },
+    });
+    expect(await h.ai.run(FORMAT_CAPTIONS, params)).toMatchObject({ status: 'ok', cached: true });
+    expect(responsesCalls(h)).toHaveLength(3);
+    expect(h.openai.responsesBodies[0]?.text).toMatchObject({
+      format: { type: 'json_schema', name: 'thai_subtitle_lines', strict: true },
+    });
   });
 
   it('reports broken and incomplete streams', async () => {

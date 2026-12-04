@@ -24,7 +24,7 @@ function setup(
     ...disabledAiHandlers(),
     ping: ({ sentAt }, ctx) => ({ sentAt, swStartedAt: ctx.tabId ?? 1 }),
     'db/info': () => ({ schemaVersion: 1, counts: {} }),
-    'captions/get': () => ({ tracks: [] }),
+    'captions/get': () => ({ tracks: [], aiFormat: false }),
     'captions/process': () => ({ tracks: [], failed: [] }),
     'settings/get': () => ({ ...DEFAULT_SETTINGS }),
     'settings/set': ({ patch }) => ({ ...DEFAULT_SETTINGS, ...patch }),

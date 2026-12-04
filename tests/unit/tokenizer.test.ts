@@ -145,3 +145,42 @@ describe('createTokenizer', () => {
     }
   });
 });
+
+describe('createTokenizer with AI word boundaries (ADR 0019)', () => {
+  const words = (
+    lexicon: Parameters<typeof createLexicon>,
+    text: string,
+    options: { breaks: number[]; hints?: number[] },
+  ) => texts(createTokenizer(createLexicon(...lexicon)).tokenize(text, options));
+
+  it('keeps the stretch between two boundaries whole, also when the dictionary lacks it', () => {
+    expect(words([small(['สวัสดี', 'ครับ'])], 'สวัสดีครับโอจอย', { breaks: [6, 10] })).toEqual([
+      'สวัสดี',
+      'ครับ',
+      'โอจอย',
+    ]);
+  });
+
+  it('splits where the AI split, also inside a dictionary word', () => {
+    expect(words([small(['วันนี้'])], 'วันนี้', { breaks: [3] })).toEqual(['วัน', 'นี้']);
+  });
+
+  it('reads no boundaries as one word, and leaves spaces and Latin text as they are', () => {
+    expect(words([small([])], 'โอเค OK', { breaks: [] })).toEqual(['โอเค', ' ', 'OK']);
+  });
+
+  it("still applies the user's merge and split rules and the zero-width hints", () => {
+    const user = { merges: ['ข้าวผัด'], splits: [['ร้านกาแฟ', ['ร้าน', 'กาแฟ']] as const] };
+    expect(words([small(['ข้าว', 'ผัด']), user], 'ข้าวผัด', { breaks: [4] })).toEqual(['ข้าวผัด']);
+    expect(words([small(['ร้านกาแฟ']), user], 'ร้านกาแฟ', { breaks: [] })).toEqual([
+      'ร้าน',
+      'กาแฟ',
+    ]);
+    expect(words([small([])], 'โอจอย', { breaks: [], hints: [2] })).toEqual(['โอ', 'จอย']);
+  });
+
+  it('ignores boundaries inside a grapheme cluster', () => {
+    // 2 falls between น and ้ of น้ำ.
+    expect(words([small([])], 'น้ำ', { breaks: [2] })).toEqual(['น้ำ']);
+  });
+});

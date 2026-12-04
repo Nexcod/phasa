@@ -10,6 +10,12 @@ import { MAX_CONTEXT_LINES, type AiLineContext } from '../messaging/ai';
 import type { Client } from '../messaging/client';
 import { DEFAULT_SETTINGS, type Settings } from '../settings';
 import type { ContextInput, SegRuleKind, UnitKind, WordStatus } from '../vocab/types';
+import {
+  createFormatManager,
+  withFormatting,
+  type FormatView,
+  type FormattedTracks,
+} from './format';
 import { installHotkeys, type HotkeyAction } from './hotkeys';
 import type { MainBridge } from './main-bridge';
 import { PlaybackSync, anchorIndex, seekToCue } from './playback';
@@ -28,7 +34,10 @@ import { EMPTY_WORD_DATA, createWordManager, type WordData } from './words';
 export interface ContentState {
   /** `?v=` of the page URL; subtitles show only while the session is for this video. */
   urlVideoId: string | null;
+  /** The captions shown: YouTube's, or their AI formatting while that is on (ADR 0019). */
   session: SessionState;
+  /** AI formatting of the Thai track on screen. */
+  format: FormatView;
   /** Index into the Thai cues of the cue on screen, -1 between cues. */
   activeIndex: number;
   settings: Settings;
@@ -40,6 +49,8 @@ export interface ContentState {
 export interface ContentController {
   readonly store: Store<ContentState>;
   retry: () => void;
+  /** Turns AI-formatted subtitles on or off for the video on screen (ADR 0019). */
+  setFormat: (on: boolean) => void;
   seekToIndex: (index: number) => void;
   seekToMs: (ms: number) => void;
   setUrlVideoId: (videoId: string | null) => void;
@@ -98,6 +109,7 @@ export function startContentController(deps: {
   const store = createStore<ContentState>({
     urlVideoId: deps.urlVideoId,
     session: { status: 'idle' },
+    format: { status: 'off' },
     activeIndex: -1,
     settings: { ...DEFAULT_SETTINGS },
     player: readPlayerUi(findPlayer(doc)),
@@ -132,6 +144,32 @@ export function startContentController(deps: {
 
   const words = createWordManager(client, (data) => patch({ words: data }));
 
+  // YouTube's captions as loaded, and their AI formatting; the store shows one of them.
+  let rawSession: SessionState = { status: 'idle' };
+  let formatted: FormattedTracks | null = null;
+  let shown: { raw: SessionState; tracks: FormattedTracks | null; session: SessionState } | null =
+    null;
+  const showSession = () => {
+    if (shown?.raw !== rawSession || shown.tracks !== formatted) {
+      shown = {
+        raw: rawSession,
+        tracks: formatted,
+        session: withFormatting(rawSession, formatted),
+      };
+    }
+    const { session } = shown;
+    if (session !== store.get().session) {
+      patch({ session });
+      words.setTrack(trackIdOf(store.get()), thaiCues(store.get()));
+    }
+    syncPlayback();
+  };
+  const formatter = createFormatManager(client, (format, tracks) => {
+    formatted = tracks;
+    patch({ format });
+    showSession();
+  });
+
   const sessions = createSessionManager(
     { bridge, client, now: () => win.performance.now() },
     (session) => {
@@ -141,9 +179,9 @@ export function startContentController(deps: {
           `(${session.thai.kind}, ${session.thai.cues.length} cues, ${session.video.videoId})`,
         );
       }
-      patch({ session });
-      words.setTrack(trackIdOf(store.get()), thaiCues(store.get()));
-      syncPlayback();
+      rawSession = session;
+      formatter.setSession(session);
+      showSession();
     },
   );
   cleanups.push(bridge.onVideo((video) => sessions.setVideo(video)));
@@ -259,6 +297,7 @@ export function startContentController(deps: {
   return {
     store,
     retry: () => sessions.retry(),
+    setFormat: (on) => formatter.setOn(on),
     seekToIndex,
     seekToMs(ms) {
       const video = currentVideo();
@@ -301,6 +340,7 @@ export function startContentController(deps: {
     dispose() {
       for (const cleanup of cleanups.splice(0)) cleanup();
       sessions.dispose();
+      formatter.dispose();
       words.dispose();
       playback?.stop();
       playback = null;

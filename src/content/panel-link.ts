@@ -36,6 +36,7 @@ export function toPanelSession(state: ContentState): PanelSession {
         kind: session.thai.kind,
         trackKey: session.thai.key,
         ...(session.english.status === 'ready' ? { englishKey: session.english.track.key } : {}),
+        format: state.format,
         cues: session.thai.cues.map((cue, i) => {
           const translation = lines[i];
           return translation
@@ -75,6 +76,7 @@ export function servePanel(controller: ContentController): () => void {
       if (message?.type === 'seek') controller.seekToIndex(message.index);
       else if (message?.type === 'seekMs') controller.seekToMs(message.ms);
       else if (message?.type === 'retry') controller.retry();
+      else if (message?.type === 'format') controller.setFormat(message.on);
       else if (message?.type === 'settings') controller.applySettings(message.settings);
     });
     send(port, sessionMessage());
@@ -88,13 +90,17 @@ export function servePanel(controller: ContentController): () => void {
       state.session !== last.session ||
       state.urlVideoId !== last.urlVideoId ||
       state.player.adShowing !== last.player.adShowing;
+    const formatted = state.format !== last.format;
     const moved = state.activeIndex !== last.activeIndex;
     last = state;
-    if (ports.size === 0 || (!changed && !moved)) return;
-    const message: TabToPanel = changed
-      ? sessionMessage()
-      : { type: 'active', index: state.activeIndex };
-    for (const port of ports) send(port, message);
+    if (ports.size === 0 || (!changed && !formatted && !moved)) return;
+    const messages: TabToPanel[] = changed
+      ? [sessionMessage()]
+      : [
+          ...(formatted ? [{ type: 'format' as const, format: state.format }] : []),
+          ...(moved ? [{ type: 'active' as const, index: state.activeIndex }] : []),
+        ];
+    for (const port of ports) for (const message of messages) send(port, message);
   });
 
   return () => {

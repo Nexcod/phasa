@@ -83,17 +83,29 @@ function stringList(value: unknown, max: number, maxChars = MAX_UNIT_CHARS): str
 function tokenizeInputs(value: unknown): TokenizeInput[] {
   if (!Array.isArray(value) || value.length > MAX_TOKENIZE_TEXTS) badRequest('Invalid texts');
   return (value as unknown[]).map((item) => {
-    const { text, hints } = (item ?? {}) as { text?: unknown; hints?: unknown };
+    const { text, hints, breaks } = (item ?? {}) as {
+      text?: unknown;
+      hints?: unknown;
+      breaks?: unknown;
+    };
     if (typeof text !== 'string' || text.length > MAX_TOKENIZE_CHARS) badRequest('Invalid text');
-    if (hints === undefined) return { text };
-    if (
-      !Array.isArray(hints) ||
-      !hints.every((hint) => Number.isInteger(hint) && hint > 0 && hint < text.length)
-    ) {
-      badRequest('Invalid hints');
-    }
-    return { text, hints: hints as number[] };
+    const input: TokenizeInput = { text };
+    if (hints !== undefined) input.hints = offsets(hints, text, 'hints');
+    if (breaks !== undefined) input.breaks = offsets(breaks, text, 'breaks');
+    return input;
   });
+}
+
+/** Offsets strictly inside `text`, at most one per character. */
+function offsets(value: unknown, text: string, field: string): number[] {
+  if (
+    !Array.isArray(value) ||
+    value.length > text.length ||
+    !value.every((offset) => Number.isInteger(offset) && offset > 0 && offset < text.length)
+  ) {
+    badRequest(`Invalid ${field}`);
+  }
+  return value as number[];
 }
 
 const missingDictionary: DictionarySource = {
@@ -199,9 +211,7 @@ export function createHandlers({
       return { schemaVersion: SCHEMA_VERSION, counts };
     },
 
-    'captions/get': async ({ videoId }) => ({
-      tracks: await getCachedTracks(db(), videoId, now()),
-    }),
+    'captions/get': async ({ videoId }) => getCachedTracks(db(), videoId, now()),
 
     'captions/process': async (params) =>
       processAndStore(db(), validateProcessParams(params), now()),

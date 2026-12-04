@@ -79,6 +79,7 @@ export default defineBackground(() => {
       broadcast: (event) => broadcast(event),
       ai: createAiHandlers({
         ai,
+        db: getDb,
         auth,
         credentials,
         fetch: fetcher,

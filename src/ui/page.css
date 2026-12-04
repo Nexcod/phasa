@@ -123,6 +123,23 @@ body {
   margin-top: 8px;
 }
 
+/* AI-formatted subtitles (ADR 0019). */
+.format {
+  margin: 10px 0 4px;
+}
+
+.format__progress {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 6px 0 0;
+  font-size: 12px;
+}
+
+.format__progress progress {
+  flex: 0 1 120px;
+}
+
 .transcript {
   margin: 12px 0 0;
   padding: 0;

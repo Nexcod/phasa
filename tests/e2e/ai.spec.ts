@@ -194,6 +194,59 @@ test.describe('AI', () => {
     await expect(row.getByTestId('phasa-ai-translation')).toContainText('Westerner');
   });
 
+  test('formats the subtitles with AI from the side panel, and back (ADR 0019)', async ({
+    context,
+    extensionId,
+    serviceWorker,
+  }) => {
+    const openai = await createFakeOpenAi();
+    await routeFakeOpenAi(context, openai);
+    await routeFakeYouTube(context);
+    await signIn(context, extensionId);
+    const page = await context.newPage();
+    await openCue(page);
+    const panel = await context.newPage();
+    await panel.goto(
+      `chrome-extension://${extensionId}/sidepanel.html?tab=${await youTubeTabId(serviceWorker)}`,
+    );
+    const firstThai = panel.locator('.transcript__row[data-index="0"] .transcript__thai');
+    await expect(firstThai).toHaveText('สวัสดีครับผมโอจอยจอยจ');
+    const transcript = async () =>
+      (await panel.locator('.transcript__thai').allTextContents()).join('').replaceAll(' ', '');
+    const original = await transcript();
+
+    const toggle = panel.getByTestId('phasa-format-toggle');
+    await toggle.check();
+    await expect(panel.getByTestId('phasa-format')).toHaveAttribute('data-status', 'on', {
+      timeout: 30_000,
+    });
+    // New lines, the AI's English with them, and not one character of the subtitles changed.
+    await expect(firstThai).toHaveText('สวัสดีครับ');
+    await expect(panel.locator('.transcript__row[data-index="0"] .transcript__en')).toHaveText(
+      'EN: สวัสดีครับ',
+    );
+    expect(await transcript()).toBe(original);
+    // The video shows them too.
+    await page.evaluate(() => {
+      document.querySelector('video')!.currentTime = 0.1;
+    });
+    await expect(overlay(page).getByTestId('phasa-cue-thai')).toHaveText('สวัสดีครับ');
+    await expect(overlay(page).getByTestId('phasa-cue-en')).toHaveText('EN: สวัสดีครับ');
+
+    // The switch stays on for the video, and the formatting comes from the cache.
+    const asked = responsesRequests(openai).length;
+    await page.reload();
+    await expect(panel.getByTestId('phasa-format')).toHaveAttribute('data-status', 'on', {
+      timeout: 30_000,
+    });
+    await expect(firstThai).toHaveText('สวัสดีครับ');
+    expect(responsesRequests(openai)).toHaveLength(asked);
+
+    await toggle.uncheck();
+    await expect(firstThai).toHaveText('สวัสดีครับผมโอจอยจอยจ');
+    await expect(panel.getByTestId('phasa-format')).toHaveAttribute('data-status', 'off');
+  });
+
   test('says when the plan limit is reached, with "Manage usage" first', async ({
     context,
     extensionId,

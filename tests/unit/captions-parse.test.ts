@@ -72,6 +72,20 @@ describe('contract: real timedtext bodies', () => {
     }
   });
 
+  it('reads word timings from json3 and srv3 alike, and none from single segments', () => {
+    const json3 = parseCaptions(fixture('iH31BMKBEdU.a.th.json3.json'));
+    const srv3 = parseCaptions(fixture('iH31BMKBEdU.a.th.srv3.xml'));
+    expect(json3[0]?.times?.slice(0, 3)).toEqual([
+      [0, 40],
+      [6, 320],
+      [10, 399],
+    ]);
+    expect(srv3.slice(0, 3).map((cue) => cue.times)).toEqual(
+      json3.slice(0, 3).map((cue) => cue.times),
+    );
+    expect(parseCaptions(fixture('pxLHURprYuI.th.json3.json'))[0]?.times).toBeUndefined();
+  });
+
   it('VTT: drops the rolling previous line and the 10 ms transition cues', () => {
     const cues = parseVtt(fixture('iH31BMKBEdU.a.th.vtt'));
     expect(cues).toHaveLength(4);

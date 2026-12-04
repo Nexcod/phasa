@@ -380,6 +380,7 @@ export function parseBackupVideo(value: unknown): BackupVideo | null {
     video.stats = stats;
     video.analyzedAt = Math.round(value.analyzedAt);
   }
+  if (value.aiFormat === true) video.aiFormat = true;
   return video;
 }
 
@@ -415,6 +416,7 @@ export async function importVideos(db: PhasaDb, rows: readonly unknown[]): Promi
       if (row.durationSec === undefined && video.durationSec !== undefined) {
         next.durationSec = video.durationSec;
       }
+      if (video.aiFormat && !row.aiFormat) next.aiFormat = true;
       if (JSON.stringify(next) === JSON.stringify(row)) {
         summary.unchanged++;
       } else {

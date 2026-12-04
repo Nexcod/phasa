@@ -11,6 +11,10 @@
  *  6. stretches where ICU cut through words are re-cut against the lexicon;
  *  7. runs of the same punctuation character stay one token.
  *
+ * Text with word boundaries from AI formatting (`breaks`, src/captions/format.ts) skips steps 3
+ * and 5–6 for its Thai: each stretch between two boundaries is one word, the user's own phrases
+ * and merge rules may still join words, and required splits still apply.
+ *
  * Every boundary falls on a grapheme-cluster boundary: ICU guarantees it for
  * its own, and every merge or split here works on grapheme boundaries only.
  */
@@ -48,6 +52,11 @@ export interface TokenizerLexicon {
 export interface TokenizeOptions {
   /** Offsets where the source had zero-width characters (normalizeThai's `boundaryHints`). */
   hints?: readonly number[];
+  /**
+   * Word boundaries from AI formatting; empty for one word. Given, they decide the words of the
+   * text's Thai, see the pipeline above.
+   */
+  breaks?: readonly number[];
 }
 
 export interface Tokenizer extends ThaiTokenizer {
@@ -94,6 +103,8 @@ interface TextContext {
   clusters: Set<number>;
   /** Zero-width hint boundaries: never merged across. */
   locked: Set<number>;
+  /** AI word boundaries, when the text has them: Thai words are the stretches between them. */
+  breaks?: Set<number>;
   /** ICU's own boundaries, preferred when a re-cut is otherwise a tie. */
   icu: Set<number>;
 }
@@ -105,7 +116,11 @@ function graphemeStarts(text: string): Set<number> {
 }
 
 /** Steps 1–2 as a sorted list of boundaries, including 0 and text.length. */
-function initialBoundaries(text: string, hints: readonly number[]) {
+function initialBoundaries(
+  text: string,
+  hints: readonly number[],
+  aiBreaks: readonly number[] | undefined,
+) {
   const clusters = graphemeStarts(text);
   const icu = new Set<number>([0, text.length]);
   for (const { index } of words.segment(text)) icu.add(index);
@@ -131,6 +146,15 @@ function initialBoundaries(text: string, hints: readonly number[]) {
     for (let j = i + 1; j < i + ETCETERA.length; j++) boundaries.delete(j);
   }
   const context: TextContext = { text, clusters, locked, icu };
+  if (aiBreaks) {
+    context.breaks = new Set();
+    for (const offset of aiBreaks) {
+      if (offset > 0 && offset < text.length && clusters.has(offset)) {
+        boundaries.add(offset);
+        context.breaks.add(offset);
+      }
+    }
+  }
   return { sorted: [...boundaries].sort((a, b) => a - b), context };
 }
 
@@ -429,8 +453,61 @@ export function createTokenizer(lexicon: TokenizerLexicon): Tokenizer {
     };
   }
 
+  /** Required splits only (convention, user split rules), recursing into the parts. */
+  function splitRequired(ctx: TextContext, start: number, end: number, depth = 0): Piece[] {
+    const cuts = depth < 3 ? requiredCuts(ctx, start, end) : null;
+    if (!cuts) return [{ start, end, kind: 'thai' }];
+    const edges = [start, ...cuts, end];
+    const out: Piece[] = [];
+    for (let i = 0; i + 1 < edges.length; i++) {
+      out.push(...splitRequired(ctx, edges[i] ?? start, edges[i + 1] ?? end, depth + 1));
+    }
+    for (const piece of out) piece.fixed = true;
+    return out;
+  }
+
+  /**
+   * A Thai run of text with AI word boundaries: ICU pieces between two boundaries form one word
+   * (never across a zero-width hint); the user's phrases and merge rules join words, longest
+   * first; required splits apply to the rest.
+   */
+  function processAiRun(ctx: TextContext, run: Piece[], breaks: Set<number>): Piece[] {
+    const words: Piece[] = [];
+    for (const piece of run) {
+      const last = words.at(-1);
+      if (last?.end === piece.start && !breaks.has(piece.start) && !ctx.locked.has(piece.start)) {
+        last.end = piece.end;
+      } else {
+        words.push({ ...piece });
+      }
+    }
+    const out: Piece[] = [];
+    for (let i = 0; i < words.length;) {
+      let joined = 0;
+      for (let k = Math.min(MAX_USER_MERGE_TOKENS, words.length - i); k >= 2; k--) {
+        const first = words[i];
+        const last = words[i + k - 1];
+        if (!first || !last || crossesLock(ctx, first.start, last.end)) continue;
+        if (isUserUnit(ctx.text.slice(first.start, last.end))) {
+          out.push({ start: first.start, end: last.end, kind: 'thai', fixed: true });
+          joined = k;
+          break;
+        }
+      }
+      if (joined > 0) {
+        i += joined;
+        continue;
+      }
+      const word = words[i];
+      if (word) out.push(...splitRequired(ctx, word.start, word.end));
+      i++;
+    }
+    return out;
+  }
+
   /** Steps 3–6 for a run of adjacent Thai pieces. */
   function processThaiRun(ctx: TextContext, run: Piece[]): Piece[] {
+    if (ctx.breaks) return processAiRun(ctx, run, ctx.breaks);
     const units = mergeRun(ctx, run).flatMap((piece) =>
       piece.fixed ? [piece] : splitUnit(ctx, piece.start, piece.end),
     );
@@ -460,7 +537,7 @@ export function createTokenizer(lexicon: TokenizerLexicon): Tokenizer {
   return {
     tokenize(text, options = {}) {
       if (text === '') return [];
-      const { sorted, context } = initialBoundaries(text, options.hints ?? []);
+      const { sorted, context } = initialBoundaries(text, options.hints ?? [], options.breaks);
       const pieces: Piece[] = [];
       for (let i = 0; i + 1 < sorted.length; i++) {
         const start = sorted[i] ?? 0;

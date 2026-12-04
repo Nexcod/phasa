@@ -107,6 +107,20 @@ export function useTabSession(tab: ActiveTab | null): {
       const message = raw as TabToPanel;
       if (message.type === 'session') {
         report({ state: 'connected', session: message.session, activeIndex: message.activeIndex });
+      } else if (message.type === 'format') {
+        setReported((current) =>
+          current?.key === key &&
+          current.connection.state === 'connected' &&
+          current.connection.session.status === 'ready'
+            ? {
+                key,
+                connection: {
+                  ...current.connection,
+                  session: { ...current.connection.session, format: message.format },
+                },
+              }
+            : current,
+        );
       } else {
         setReported((current) =>
           current?.key === key && current.connection.state === 'connected'

@@ -15,11 +15,11 @@ Everything below is stored only in your browser, in the extension's own storage 
 - **Your vocabulary:** the words and phrases you mark (new, learning, known, ignored), the
   subtitle line you saved each one from with its English line, the video's ID, title and channel,
   and the time in the video; your word-boundary fixes.
-- **Video data:** the Thai and English subtitles of videos you open on YouTube (for the 100 most
-  recently used videos), and each video's word analysis.
+- **Video data:** the Thai and English subtitles of videos you open on YouTube, and the subtitles
+  AI formatted for you (for the 100 most recently used videos), and each video's word analysis.
 - **Settings:** your appearance, subtitle and AI preferences.
-- **Saved AI answers:** the explanations and translations you asked for (up to 5,000), so they show
-  again without a new request.
+- **Saved AI answers:** the explanations, translations and subtitle formattings you asked for (up
+  to 5,000), so they show again without a new request.
 - **The dictionary and word frequency list** that ship with Phasa.
 - **AI sign-in, only if you set up AI:** for Sign in with ChatGPT, the tokens OpenAI issues, your
   ChatGPT account's email address and user ID (shown as "Signed in as …"), the client ID OpenAI
@@ -41,10 +41,12 @@ key.
   `auth.openai.com`. While you're signed in, the AI settings ask `api.openai.com` for the list of
   models. When you click "Explain in context" or "Translate the line", Phasa sends OpenAI the word
   or phrase, the subtitle line with its English line, up to two lines before and after it, and the
-  video's title. With your own API key, the same requests go to OpenAI with that key, and the key
-  is checked with OpenAI once when you save it. Requests ask OpenAI not to store the response
-  (`store: false`). OpenAI's privacy policy and terms apply to what you send to OpenAI, and AI
-  requests count toward your ChatGPT plan's usage limits or your API account.
+  video's title. When you turn on "AI-formatted subtitles" in the side panel, Phasa sends OpenAI
+  the video's Thai subtitles, in parts, with the video's title; the switch stays on for that video
+  until you turn it off. With your own API key, the same requests go to OpenAI with that key, and
+  the key is checked with OpenAI once when you save it. Requests ask OpenAI not to store the
+  response (`store: false`). OpenAI's privacy policy and terms apply to what you send to OpenAI, and
+  AI requests count toward your ChatGPT plan's usage limits or your API account.
 - **Speech.** The 🔊 button uses Chrome's text-to-speech with a Thai voice. If that voice is an
   online voice (for example one of Google's), Chrome sends the word to that voice's service.
 

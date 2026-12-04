@@ -27,7 +27,7 @@ export const STUB_COVERAGE_RATIO = 0.5;
 /** Manual beats auto-generated unless the manual track is a stub. */
 export function chooseThaiTrack(tracks: readonly ProcessedTrack[]): ProcessedTrack | null {
   const thai = tracks.filter(
-    (track) => isThaiLanguage(track.languageCode) && !track.translatedFrom,
+    (track) => isThaiLanguage(track.languageCode) && !track.translatedFrom && !track.formattedFrom,
   );
   const manual = thai.find((track) => track.kind === 'manual' && track.cues.length > 0);
   const asr = thai.find((track) => track.kind === 'asr' && track.cues.length > 0);

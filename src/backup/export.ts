@@ -117,6 +117,7 @@ export async function exportBackup(
         video.stats = row.stats;
         video.analyzedAt = row.analyzedAt;
       }
+      if (row.aiFormat) video.aiFormat = true;
       return video;
     }),
     aiAnswers: answers

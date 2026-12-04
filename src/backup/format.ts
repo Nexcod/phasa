@@ -74,6 +74,8 @@ export interface BackupVideo {
   durationSec?: number;
   stats?: VideoStats;
   analyzedAt?: number;
+  /** AI-formatted subtitles are on for the video (ADR 0019). */
+  aiFormat?: true;
 }
 
 export interface BackupAiAnswer {

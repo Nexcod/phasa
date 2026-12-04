@@ -13,6 +13,7 @@ import {
   type ProcessedTrack,
   type TrackKind,
   type TrackRef,
+  type WordTime,
 } from './types';
 
 /** `[เพลง]`, `[ดนตรี]`, `[หัวเราะ]`, `[Music]`, full-width `［…］`. */
@@ -20,6 +21,46 @@ const NON_SPEECH_TAG = /\[[^\][\n]{1,40}\]|［[^］\n]{1,40}］/gu;
 
 export function stripNonSpeech(text: string): string {
   return text.replace(NON_SPEECH_TAG, ' ');
+}
+
+/** {@link stripNonSpeech} with a map: `map[i]` is the offset in the result of source offset `i`. */
+function stripNonSpeechMapped(text: string): { text: string; map: number[] } {
+  let out = '';
+  const map: number[] = [];
+  let last = 0;
+  for (const match of text.matchAll(NON_SPEECH_TAG)) {
+    for (let i = last; i < match.index; i++) map.push(out.length + i - last);
+    out += text.slice(last, match.index);
+    map.push(...new Array<number>(match[0].length).fill(out.length));
+    out += ' ';
+    last = match.index + match[0].length;
+  }
+  for (let i = last; i <= text.length; i++) map.push(out.length + i - last);
+  out += text.slice(last);
+  return { text: out, map };
+}
+
+/**
+ * Word timings moved from the source text to the normalized text: a time stays with the first
+ * normalized character at or after its source offset; times that land past the text, on a
+ * space or on an offset already timed are dropped.
+ */
+function mapTimes(
+  times: readonly WordTime[],
+  strip: readonly number[],
+  toSource: readonly number[],
+  text: string,
+): WordTime[] {
+  const out: [number, number][] = [];
+  let i = 0;
+  for (const [offset, ms] of times) {
+    const target = strip[offset] ?? Infinity;
+    while (i < text.length && (toSource[i] ?? Infinity) < target) i++;
+    if (i >= text.length || text[i] === ' ') continue;
+    if (out.at(-1)?.[0] === i) continue;
+    out.push([i, ms]);
+  }
+  return out;
 }
 
 /** A cue shorter than this and with fewer than {@link SHORT_CUE_WORDS} words is merged (asr only). */
@@ -38,15 +79,20 @@ export function wordCount(text: string): number {
   return count;
 }
 
-/** `raw` and hints feed Thai offset maps and the tokenizer; a translation needs neither. */
+/** `raw`, hints and word times feed Thai offset maps, the tokenizer and AI formatting; a translation needs none. */
 function toProcessed(cue: CaptionCue, thai: boolean): ProcessedCue | null {
-  const cleaned = stripNonSpeech(cue.text);
+  const stripped = stripNonSpeechMapped(cue.text);
+  const cleaned = stripped.text;
   const normalized = normalizeThai(cleaned);
   if (normalized.text === '') return null;
   const out: ProcessedCue = { startMs: cue.startMs, endMs: cue.endMs, text: normalized.text };
   if (!thai) return out;
   if (cleaned !== normalized.text) out.raw = cleaned;
   if (normalized.boundaryHints.length > 0) out.hints = normalized.boundaryHints;
+  if (cue.times) {
+    const times = mapTimes(cue.times, stripped.map, normalized.toSource, normalized.text);
+    if (times.length > 1) out.times = times;
+  }
   return out;
 }
 
@@ -58,6 +104,12 @@ export function joinCues(a: ProcessedCue, b: ProcessedCue): ProcessedCue {
   const shift = a.text.length + 1;
   const hints = [...(a.hints ?? []), ...(b.hints ?? []).map((offset) => offset + shift)];
   if (hints.length > 0) out.hints = hints;
+  // A cue without word times starts its text at its own start.
+  const times = [
+    ...(a.times ?? [[0, a.startMs] as const]),
+    ...(b.times ?? [[0, b.startMs] as const]).map(([offset, ms]) => [offset + shift, ms] as const),
+  ];
+  if (a.times || b.times) out.times = times;
   return out;
 }
 

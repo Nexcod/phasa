@@ -24,6 +24,8 @@ import type {
   AiStatus,
   CueTranslation,
   ExplainWordParams,
+  FormatCaptionsResult,
+  FormatProgress,
   SignInResult,
   TranslateCueParams,
   WordExplanation,
@@ -46,7 +48,7 @@ import type {
 } from '../vocab/types';
 
 export const PORT_NAME = 'phasa';
-export const PROTOCOL_VERSION = 6;
+export const PROTOCOL_VERSION = 7;
 
 /**
  * `chrome.storage.local` key the SW bumps with every broadcast. A context whose port closed while
@@ -91,10 +93,13 @@ export interface Methods {
     params: Record<string, never>;
     result: DbInfo;
   };
-  /** Cached tracks of a video (current processing version only). */
+  /**
+   * YouTube's cached tracks of a video (current processing version only), and whether AI formatting
+   * is on for it (ADR 0019).
+   */
   'captions/get': {
     params: { videoId: string };
-    result: { tracks: ProcessedTrack[] };
+    result: { tracks: ProcessedTrack[]; aiFormat: boolean };
   };
   'captions/process': {
     params: CaptionsProcessParams;
@@ -109,9 +114,12 @@ export interface Methods {
     params: { patch: Partial<Settings> };
     result: Settings;
   };
-  /** Word tokens of normalized Thai texts (cue text + zero-width hints), with the user's rules. */
+  /**
+   * Word tokens of normalized Thai texts (cue text + zero-width hints, AI word boundaries of a
+   * formatted line), with the user's rules.
+   */
   'thai/tokenize': {
-    params: { texts: { text: string; hints?: number[] }[] };
+    params: { texts: { text: string; hints?: number[]; breaks?: number[] }[] };
     result: { tokens: Token[][] };
   };
   /** Dictionary entry, pronunciation and parts of each word. */
@@ -206,6 +214,21 @@ export interface Methods {
     params: TranslateCueParams;
     result: AiResult<CueTranslation>;
     progress: AiProgress<CueTranslation>;
+  };
+  /**
+   * The video's cached Thai track `trackKey` re-divided into lines, its words marked and its lines
+   * translated by AI, or the formatting made before (ADR 0019). Turns AI formatting on for the
+   * video, and off again if it fails.
+   */
+  'ai/format-captions': {
+    params: { videoId: string; trackKey: string };
+    result: FormatCaptionsResult;
+    progress: FormatProgress;
+  };
+  /** Turns AI formatting off for the video; the formatting stays cached. */
+  'ai/unformat-captions': {
+    params: { videoId: string };
+    result: Record<string, never>;
   };
   /** Opens the options page at its AI section (content scripts can't). */
   'ui/open-ai-settings': {
@@ -306,6 +329,9 @@ export const METHOD_ACCESS: Readonly<Record<Method, readonly Origin[]>> = {
   'ai/status': ['content-script', 'extension-page'],
   'ai/explain-word': ['content-script', 'extension-page'],
   'ai/translate-cue': ['content-script', 'extension-page'],
+  // Rate limited per tab in the SW, like the other AI methods.
+  'ai/format-captions': ['content-script', 'extension-page'],
+  'ai/unformat-captions': ['content-script', 'extension-page'],
   'ui/open-ai-settings': ['content-script', 'extension-page'],
   'account/get': ['extension-page'],
   'account/sign-in': ['extension-page'],
