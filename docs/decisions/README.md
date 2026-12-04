@@ -23,6 +23,7 @@ usually a spike), **Accepted**, **Superseded by NNNN**. Never rewrite an accepte
 | [0016](0016-data-settings-and-polish.md)       | Backup and restore, word lists, appearance settings, toolbar popup, polish                | Accepted                                                                                       |
 | [0017](0017-release.md)                        | Release: 1.0.0, package contents and check, store listing, generated images, tag workflow | Accepted                                                                                       |
 | [0018](0018-volubilis.md)                      | Volubilis as a second dictionary: headwords Wiktionary lacks, lookup-only expressions     | Accepted                                                                                       |
+| [0019](0019-ai-formatted-subtitles.md)         | AI-formatted subtitles: the AI places line and word breaks, the text stays YouTube's      | Proposed                                                                                       |
 
 ## Template
 

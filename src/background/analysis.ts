@@ -16,7 +16,7 @@ import type { DictionaryStore } from '../dictionary/store';
 import { bulkSetWords, setUnit, statusesOf } from '../vocab/store';
 import type { ContextInput, VocabChange, WordStatus } from '../vocab/types';
 import { rowToTrack } from './captions';
-import type { LanguageService } from './language';
+import { cueInput, type LanguageService } from './language';
 
 /** Profiles kept in memory: the video on screen and a few the learner went back and forth between. */
 const CACHED_PROFILES = 4;
@@ -92,11 +92,7 @@ export function createAnalysisService(deps: AnalysisDeps): AnalysisService {
   }
 
   async function build(track: ProcessedTrack): Promise<TrackProfile> {
-    const tokens = await language.tokenize(
-      track.cues.map((cue) =>
-        cue.hints ? { text: cue.text, hints: cue.hints } : { text: cue.text },
-      ),
-    );
+    const tokens = await language.tokenize(track.cues.map(cueInput));
     const words = new Set<string>();
     for (const cue of tokens)
       for (const token of cue) if (token.kind === 'thai') words.add(token.text);
@@ -131,7 +127,21 @@ export function createAnalysisService(deps: AnalysisDeps): AnalysisService {
     } else {
       entry = loadTrack(videoId, trackKey).then(async (track) => {
         if (!track || !isThaiLanguage(track.languageCode) || track.translatedFrom) return null;
-        return { track, profile: await build(track) };
+        const profile = await build(track);
+        if (!track.formattedFrom) return { track, profile };
+        // AI formatting changes the lines, not the video: the delivery (words per line, ADR 0013)
+        // and the level come from YouTube's track; counts stay this track's (ADR 0019).
+        const source = await cached(videoId, track.formattedFrom);
+        if (!source) return null;
+        const { speechRate, avgCueLength } = source.profile.features;
+        return {
+          track,
+          profile: {
+            ...profile,
+            features: { ...profile.features, speechRate, avgCueLength },
+            level: source.profile.level,
+          },
+        };
       });
       // A failure (or a track not cached yet) is not remembered: the next call tries again.
       entry.then(

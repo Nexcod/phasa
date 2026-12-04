@@ -186,7 +186,8 @@ export function createAiService(deps: AiServiceDeps): AiService {
         },
       };
       let problems: string[] = [];
-      // One retry when the answer isn't what the schema says (plan §8.4).
+      // One retry when the answer isn't what the schema says (plan §8.4) or fails the prompt's
+      // own check, such as a formatting that changed the subtitles' text (ADR 0019).
       for (let attempt = 0; attempt < 2; attempt++) {
         const text = await collect(prompt, provider, request, controller.signal, emit);
         let json: unknown;
@@ -196,8 +197,9 @@ export function createAiService(deps: AiServiceDeps): AiService {
         } catch {
           problems = ['not JSON'];
         }
-        if (problems.length === 0) {
-          const value = prompt.fromJson(json);
+        const value = problems.length === 0 ? prompt.fromJson(json) : undefined;
+        if (value !== undefined) problems = prompt.check?.(params, value) ?? [];
+        if (value !== undefined && problems.length === 0) {
           await deps.cache.put(key, {
             fn: prompt.name,
             model: modelSlug,

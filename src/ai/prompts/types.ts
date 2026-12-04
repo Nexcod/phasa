@@ -18,6 +18,11 @@ export interface Prompt<P, T> {
   input(params: P): string;
   /** A validated answer in the app's shape. */
   fromJson(json: unknown): T;
+  /**
+   * Problems the schema can't see, e.g. an answer that changed the text it was given; empty when
+   * there are none. An answer with problems is asked again once and never cached.
+   */
+  check?(params: P, value: T): string[];
   /** Whether a stored answer (the cache, a backup) still has the app's shape. */
   isValue(value: unknown): value is T;
   /** Whatever fields of an unfinished answer are already usable. */

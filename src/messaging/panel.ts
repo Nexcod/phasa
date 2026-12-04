@@ -9,6 +9,7 @@
  */
 import type { TrackKind } from '../captions/types';
 import { parseSettingsPatch, type Settings } from '../settings';
+import type { AiErrorInfo } from './ai';
 
 export const PANEL_PORT_NAME = 'phasa-panel';
 
@@ -26,6 +27,13 @@ export interface PanelCue {
   translation?: string;
 }
 
+/** AI formatting of the Thai track on screen (ADR 0019); `done` and `total` count characters. */
+export type PanelFormat =
+  | { status: 'off' }
+  | { status: 'running'; done: number; total: number }
+  | { status: 'on' }
+  | { status: 'error'; error: AiErrorInfo | 'too-long' };
+
 export type PanelSession =
   | { status: 'idle' }
   | { status: 'loading'; video: PanelVideo }
@@ -40,17 +48,22 @@ export type PanelSession =
       /** The English track of the second line, when there is one. */
       englishKey?: string;
       cues: PanelCue[];
+      format: PanelFormat;
     };
 
 export type TabToPanel =
   | { type: 'session'; session: PanelSession; activeIndex: number }
-  | { type: 'active'; index: number };
+  | { type: 'active'; index: number }
+  /** Only the formatting changed (its progress): the transcript stays. */
+  | { type: 'format'; format: PanelFormat };
 
 export type PanelToTab =
   | { type: 'seek'; index: number }
   /** Seek to a time, e.g. a saved word's context in the video on screen. */
   | { type: 'seekMs'; ms: number }
   | { type: 'retry' }
+  /** AI-formatted subtitles on or off for the video on screen. */
+  | { type: 'format'; on: boolean }
   /** The panel changed settings; the tab may not hear the SW broadcast (its port can be asleep). */
   | { type: 'settings'; settings: Partial<Settings> };
 
@@ -72,6 +85,9 @@ export function parsePanelToTab(value: unknown): PanelToTab | null {
     return { type: 'seekMs', ms: value.ms };
   }
   if (value.type === 'retry') return { type: 'retry' };
+  if (value.type === 'format' && typeof value.on === 'boolean') {
+    return { type: 'format', on: value.on };
+  }
   if (value.type === 'settings') {
     const settings = parseSettingsPatch(value.settings);
     return settings ? { type: 'settings', settings } : null;

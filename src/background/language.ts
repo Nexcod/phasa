@@ -8,13 +8,32 @@ import { createLexicon, type LexiconSnapshot } from '../dictionary/lexicon';
 import { pronounce } from '../dictionary/pronunciation';
 import type { DictionaryStore } from '../dictionary/store';
 import type { DictEntry, WordInfo } from '../dictionary/types';
-import { createTokenizer, splitIntoWords, type Tokenizer } from '../thai/tokenizer';
+import {
+  createTokenizer,
+  splitIntoWords,
+  type TokenizeOptions,
+  type Tokenizer,
+} from '../thai/tokenizer';
 import type { Token } from '../thai/types';
 import { listSegRules, phraseUnits } from '../vocab/store';
 
 export interface TokenizeInput {
   text: string;
   hints?: number[];
+  /** AI word boundaries of a formatted line (src/captions/format.ts). */
+  breaks?: number[];
+}
+
+/** The tokenize request of a cue: its text with its hints and AI word boundaries, if any. */
+export function cueInput(cue: {
+  text: string;
+  hints?: number[];
+  breaks?: number[];
+}): TokenizeInput {
+  const input: TokenizeInput = { text: cue.text };
+  if (cue.hints) input.hints = cue.hints;
+  if (cue.breaks) input.breaks = cue.breaks;
+  return input;
 }
 
 export interface LanguageService {
@@ -63,7 +82,9 @@ export function createLanguageService(
       });
       const current = await tokenizer;
       return inputs.map((input) => {
-        const options = input.hints ? { hints: input.hints } : {};
+        const options: TokenizeOptions = {};
+        if (input.hints) options.hints = input.hints;
+        if (input.breaks) options.breaks = input.breaks;
         return current.tokenize(input.text, options);
       });
     },

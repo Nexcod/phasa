@@ -2,6 +2,7 @@ import 'fake-indexeddb/auto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Dexie } from 'dexie';
 import { evictCaptions } from '@/src/background/captions';
+import { PROCESSING_VERSION } from '@/src/captions/types';
 import { createHandlers } from '@/src/background/handlers';
 import { PhasaDb, SCHEMA_STEPS, SCHEMA_VERSION, assertExtensionOrigin } from '@/src/db';
 
@@ -84,7 +85,7 @@ describe('captions cache', () => {
     cues: [],
     fetchedAt: usedAt,
     usedAt,
-    processingVersion: 1,
+    processingVersion: PROCESSING_VERSION,
   });
 
   it('migrates v3 rows: last used = fetched', async () => {

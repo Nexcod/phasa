@@ -45,6 +45,8 @@ export interface VideoRow {
   /** Snapshot of the latest analysis (src/background/analysis.ts). */
   stats?: VideoStats;
   analyzedAt?: number;
+  /** The user turned on AI-formatted subtitles for this video (ADR 0019). */
+  aiFormat?: boolean;
 }
 
 /** A processed caption track, cached per video (docs/plan.md §4.1 step 9). */
@@ -58,6 +60,10 @@ export interface CaptionTrackRow {
   trackKind: TrackKind;
   /** Source `vssId` of a machine translation. */
   translatedFrom?: string;
+  /** Key of the Thai track an AI formatting was made from (`a.th~ai`, `a.th~ai>en`; ADR 0019). */
+  formattedFrom?: string;
+  /** `FORMAT_VERSION` of an AI formatting; other versions are made again. */
+  formatVersion?: number;
   cues: ProcessedCue[];
   fetchedAt: number;
   /** Last time a page loaded the track from the cache; the oldest videos are evicted. */

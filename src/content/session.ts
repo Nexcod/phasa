@@ -37,6 +37,8 @@ export type SessionState =
       english: EnglishState;
       /** From the player reporting the video to Thai cues being ready. */
       loadMs: number;
+      /** AI formatting was on for this video when it loaded (ADR 0019). */
+      aiFormat: boolean;
     };
 
 export interface SessionDeps {
@@ -117,8 +119,11 @@ export async function loadSession(
 
   let thai: ProcessedTrack | null;
   let cached: Map<string, ProcessedTrack>;
+  let aiFormat: boolean;
   try {
-    const { tracks } = await deps.client.request('captions/get', { videoId: video.videoId });
+    const result = await deps.client.request('captions/get', { videoId: video.videoId });
+    const { tracks } = result;
+    aiFormat = result.aiFormat;
     if (stopped(signal)) return;
     cached = new Map(tracks.map((track) => [track.key, track]));
     const thaiTracks = candidates.flatMap((track) => cached.get(track.vssId) ?? []);
@@ -146,7 +151,13 @@ export async function loadSession(
     return;
   }
 
-  const ready = { status: 'ready' as const, video, thai, loadMs: deps.now() - startedAt };
+  const ready = {
+    status: 'ready' as const,
+    video,
+    thai,
+    loadMs: deps.now() - startedAt,
+    aiFormat,
+  };
   emit({ ...ready, english: { status: 'loading' } });
 
   const thaiTrack = video.tracks.find((track) => track.vssId === thai.key);

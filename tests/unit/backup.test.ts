@@ -117,6 +117,7 @@ async function populate({ db, handlers }: ReturnType<typeof setup>) {
     channel: 'A channel',
     trackKind: 'manual',
     durationSec: 120,
+    aiFormat: true,
     analyzedAt: 5000,
     stats: {
       trackKey: '.th',
@@ -208,6 +209,7 @@ describe('backup', () => {
       subtitleSize: 130,
     });
     expect(backup.videos[0]?.stats?.level).toBe('B1');
+    expect(backup.videos[0]?.aiFormat).toBe(true);
     expect(backup.aiAnswers).toEqual([
       {
         key: KEY,

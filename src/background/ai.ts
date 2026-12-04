@@ -3,6 +3,8 @@
  * the API key never appear in a result: the account view has the email and a key hint only.
  */
 import type { ChatGptAuth } from '../auth/chatgpt';
+import { isVideoId } from '../captions/bridge';
+import type { PhasaDb } from '../db/db';
 import { keyHint, type CredentialStore } from '../auth/credentials';
 import { AiFailure } from '../ai/errors';
 import { EXPLAIN_WORD } from '../ai/prompts/explain-word';
@@ -17,6 +19,7 @@ import {
 } from '../messaging/ai';
 import { RpcFailure, type Method } from '../messaging/protocol';
 import type { Handlers, RequestContext } from '../messaging/server';
+import { createFormatService } from './format';
 
 export type AiMethod = Extract<
   Method,
@@ -26,6 +29,8 @@ export type AiHandlers = Pick<Handlers, AiMethod>;
 
 export interface AiHandlerDeps {
   ai: AiService;
+  /** The extension's database: AI formatting reads and stores caption tracks (ADR 0019). */
+  db: () => PhasaDb;
   auth: ChatGptAuth;
   credentials: CredentialStore;
   fetch: typeof fetch;
@@ -34,6 +39,7 @@ export interface AiHandlerDeps {
   devTools: boolean;
   /** Tell every context that AI readiness may have changed. */
   aiChanged: () => void;
+  now?: () => number;
 }
 
 const MAX_LINE_CHARS = 2000;
@@ -88,7 +94,17 @@ const rateKey = (context: RequestContext) =>
 /** A pasted platform key: printable ASCII, no spaces. */
 const API_KEY_PATTERN = /^[\x21-\x7e]{20,300}$/;
 
+function videoId(value: unknown): string {
+  if (!isVideoId(value)) badRequest('Invalid videoId');
+  return value;
+}
+
 export function createAiHandlers(deps: AiHandlerDeps): AiHandlers {
+  const formatter = createFormatService({
+    db: deps.db,
+    ai: deps.ai,
+    ...(deps.now ? { now: deps.now } : {}),
+  });
   return {
     'ai/status': () => deps.ai.status(),
 
@@ -112,6 +128,19 @@ export function createAiHandlers(deps: AiHandlerDeps): AiHandlers {
         ...(context.progress ? { onProgress: context.progress } : {}),
         ...(tabId === undefined ? {} : { tabId }),
       });
+    },
+
+    'ai/format-captions': async (params, context) => {
+      const tabId = rateKey(context);
+      return formatter.format(videoId(params.videoId), text(params.trackKey, 40, 'trackKey'), {
+        ...(context.progress ? { onProgress: context.progress } : {}),
+        ...(tabId === undefined ? {} : { tabId }),
+      });
+    },
+
+    'ai/unformat-captions': async (params) => {
+      await formatter.turnOff(videoId(params.videoId));
+      return {};
     },
 
     'ui/open-ai-settings': async () => {
@@ -200,6 +229,8 @@ export function disabledAiHandlers(): AiHandlers {
     'ai/status': () => status,
     'ai/explain-word': notConfigured,
     'ai/translate-cue': notConfigured,
+    'ai/format-captions': notConfigured,
+    'ai/unformat-captions': () => ({}),
     'ui/open-ai-settings': unavailable,
     'account/get': unavailable,
     'account/sign-in': unavailable,

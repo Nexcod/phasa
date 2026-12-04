@@ -767,6 +767,36 @@
     "message": "Only lines with new words",
     "description": "Side panel filter of the transcript."
   },
+  "formatToggle": {
+    "message": "AI-formatted subtitles",
+    "description": "Side panel switch: AI re-divides this video's Thai subtitles into lines for learning."
+  },
+  "formatHint": {
+    "message": "AI joins words and sentences split between subtitles, marks word boundaries and translates each line. The words themselves never change. Uses AI once for this video.",
+    "description": "Under the AI formatting switch."
+  },
+  "formatStarting": {
+    "message": "Formatting subtitles…",
+    "description": "AI formatting started, no progress yet."
+  },
+  "formatProgress": {
+    "message": "Formatting subtitles… $PERCENT$%",
+    "description": "AI formatting progress.",
+    "placeholders": {
+      "percent": {
+        "content": "$1",
+        "example": "40"
+      }
+    }
+  },
+  "formatProgressLabel": {
+    "message": "Formatting progress",
+    "description": "Accessible name of the AI formatting progress bar."
+  },
+  "formatTooLong": {
+    "message": "This video has too much text to format with AI.",
+    "description": "AI formatting refused: the video is too long."
+  },
   "transcriptNoNewLines": {
     "message": "No line has a new word.",
     "description": "Side panel transcript when the new-words filter leaves nothing."

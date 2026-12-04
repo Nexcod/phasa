@@ -36,6 +36,7 @@ describe('AI and account methods', () => {
       },
       ai: createAiHandlers({
         ai: h.ai,
+        db: () => h.db,
         auth: h.auth,
         credentials: h.credentials,
         fetch: h.openai.fetch,

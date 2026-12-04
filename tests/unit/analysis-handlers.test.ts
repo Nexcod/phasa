@@ -1,5 +1,6 @@
 import 'fake-indexeddb/auto';
 import { afterEach, describe, expect, it } from 'vitest';
+import { PROCESSING_VERSION } from '@/src/captions/types';
 import { createHandlers } from '@/src/background/handlers';
 import { PhasaDb } from '@/src/db';
 import type { DictionarySource } from '@/src/dictionary/store';
@@ -139,6 +140,43 @@ describe('analysis/video', () => {
     const video = await db.videos.get(VIDEO);
     expect(video?.stats).toMatchObject({ trackKey: 'a.th', coverage: 0, newTokens: 14 });
     expect(video?.analyzedAt).toBeGreaterThan(0);
+  });
+
+  it('counts an AI formatting by its own lines but keeps the level of the original (ADR 0019)', async () => {
+    const { db, handlers, analyze } = await setup();
+    const original = await analyze();
+    // Two lines instead of three; the AI put the name and ไม่มี apart as one word each.
+    await db.captions.put({
+      videoId: VIDEO,
+      vssId: 'a.th~ai',
+      languageCode: 'th',
+      trackKind: 'asr',
+      formattedFrom: 'a.th',
+      formatVersion: 1,
+      cues: [
+        { startMs: 0, endMs: 6000, text: 'ผม เรียน ภาษา ไทย ครับ ผม กิน ข้าว ที่ เชียงใหม่ ครับ' },
+        { startMs: 6000, endMs: 9000, text: 'ไม่มีข้าวครับ', breaks: [5, 9] },
+      ],
+      fetchedAt: 1,
+      usedAt: 1,
+      processingVersion: PROCESSING_VERSION,
+    });
+    const { analysis } = await handlers['analysis/video'](
+      { videoId: VIDEO, trackKey: 'a.th~ai' },
+      CTX,
+    );
+    expect(analysis).toMatchObject({
+      trackKey: 'a.th~ai',
+      level: original.level,
+      features: {
+        tokens: 14,
+        speechRate: original.features.speechRate,
+        avgCueLength: original.features.avgCueLength,
+      },
+      newCues: [0, 1],
+    });
+    // The dictionary splits the compositional ไม่มี also where the AI kept it whole.
+    expect(analysis?.topNew.map((word) => word.thai)).not.toContain('ไม่มี');
   });
 
   it('follows status changes at once', async () => {

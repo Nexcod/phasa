@@ -34,6 +34,7 @@ export function rowToTrack(row: CaptionTrackRow): ProcessedTrack {
     processingVersion: row.processingVersion,
   };
   if (row.translatedFrom !== undefined) track.translatedFrom = row.translatedFrom;
+  if (row.formattedFrom !== undefined) track.formattedFrom = row.formattedFrom;
   return track;
 }
 
@@ -49,21 +50,30 @@ export function trackToRow(track: ProcessedTrack, usedAt = track.fetchedAt): Cap
     processingVersion: track.processingVersion,
   };
   if (track.translatedFrom !== undefined) row.translatedFrom = track.translatedFrom;
+  if (track.formattedFrom !== undefined) row.formattedFrom = track.formattedFrom;
   return row;
 }
 
+/**
+ * YouTube's cached tracks of a video (AI formattings come from `ai/format-captions`), and whether
+ * the user turned AI formatting on for it.
+ */
 export async function getCachedTracks(
   db: PhasaDb,
   videoId: unknown,
   now: number,
-): Promise<ProcessedTrack[]> {
+): Promise<{ tracks: ProcessedTrack[]; aiFormat: boolean }> {
   if (!isVideoId(videoId)) throw new RpcFailure('bad_request', 'Invalid videoId');
   const rows = await db.captions.where('videoId').equals(videoId).toArray();
   const current = rows.filter((row) => row.processingVersion === PROCESSING_VERSION);
   if (current.length > 0) {
     await db.captions.where('videoId').equals(videoId).modify({ usedAt: now });
   }
-  return current.map(rowToTrack);
+  const video = await db.videos.get(videoId);
+  return {
+    tracks: current.filter((row) => row.formattedFrom === undefined).map(rowToTrack),
+    aiFormat: video?.aiFormat === true,
+  };
 }
 
 /** Deletes the tracks of the least recently used videos beyond `keep` videos. */
@@ -158,7 +168,10 @@ export async function processAndStore(
     await db.captions.bulkPut(tracks.map((track) => trackToRow(track, now)));
     const thai = (await db.captions.where('videoId').equals(video.videoId).toArray())
       .filter(
-        (row) => row.processingVersion === PROCESSING_VERSION && isThaiLanguage(row.languageCode),
+        (row) =>
+          row.processingVersion === PROCESSING_VERSION &&
+          isThaiLanguage(row.languageCode) &&
+          row.formattedFrom === undefined,
       )
       .map(rowToTrack);
     const chosen = chooseThaiTrack(thai);

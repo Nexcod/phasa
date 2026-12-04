@@ -131,9 +131,12 @@ export function createWordManager(
     try {
       const tokens: Token[][] = [];
       for (const batch of chunks(cues, MAX_TOKENIZE_TEXTS)) {
-        const texts = batch.map((cue) =>
-          cue.hints ? { text: cue.text, hints: cue.hints } : { text: cue.text },
-        );
+        const texts = batch.map((cue) => {
+          const text: { text: string; hints?: number[]; breaks?: number[] } = { text: cue.text };
+          if (cue.hints) text.hints = cue.hints;
+          if (cue.breaks) text.breaks = cue.breaks;
+          return text;
+        });
         // The first call after install also loads the dictionary into IndexedDB.
         const result = await client.request('thai/tokenize', { texts }, { timeoutMs: 60_000 });
         tokens.push(...result.tokens);

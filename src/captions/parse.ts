@@ -65,14 +65,37 @@ export function parseJson3(body: string): CaptionCue[] {
   const cues: CaptionCue[] = [];
   for (const event of data.events as unknown[]) {
     if (!isRecord(event) || !Array.isArray(event.segs) || event.aAppend) continue;
-    const text = (event.segs as unknown[])
-      .map((seg) => (isRecord(seg) && typeof seg.utf8 === 'string' ? seg.utf8 : ''))
-      .join('');
-    if (text.trim() === '') continue;
     const startMs = finiteOr(event.tStartMs, 0);
-    cues.push({ startMs, endMs: startMs + finiteOr(event.dDurationMs, 0), text });
+    const segs = (event.segs as unknown[]).map((seg) => ({
+      text: isRecord(seg) && typeof seg.utf8 === 'string' ? seg.utf8 : '',
+      offsetMs: isRecord(seg) ? finiteOr(seg.tOffsetMs, 0) : 0,
+    }));
+    const text = segs.map((seg) => seg.text).join('');
+    if (text.trim() === '') continue;
+    cues.push(withTimes({ startMs, endMs: startMs + finiteOr(event.dDurationMs, 0), text }, segs));
   }
   return cues;
+}
+
+/**
+ * Word timings from a cue's segments: each segment starts at its offset into the text. Kept only
+ * when there are several segments (auto-generated tracks) and their times don't go backwards.
+ */
+function withTimes(
+  cue: CaptionCue,
+  segs: readonly { text: string; offsetMs: number }[],
+): CaptionCue {
+  if (segs.length < 2) return cue;
+  const times: [number, number][] = [];
+  let offset = 0;
+  for (const seg of segs) {
+    const ms = cue.startMs + seg.offsetMs;
+    const last = times.at(-1);
+    if (last && ms < last[1]) return cue;
+    if (seg.text.trim() !== '' && last?.[0] !== offset) times.push([offset, ms]);
+    offset += seg.text.length;
+  }
+  return times.length > 1 ? { ...cue, times } : cue;
 }
 
 const NAMED_ENTITIES: Readonly<Record<string, string>> = {
@@ -118,7 +141,15 @@ export function parseSrv3(body: string): CaptionCue[] {
     const text = xmlText(inner);
     if (text.trim() === '') continue;
     const startMs = Number(a.t ?? 0);
-    cues.push({ startMs, endMs: startMs + Number(a.d ?? 0), text });
+    const cue = { startMs, endMs: startMs + Number(a.d ?? 0), text };
+    const segs = [...inner.matchAll(/<s\b([^>]*)>([\s\S]*?)<\/s>/gu)].map(
+      ([, segAttrs = '', segInner = '']) => ({
+        text: xmlText(segInner),
+        offsetMs: finiteOr(Number(attributes(segAttrs).t ?? 0), 0),
+      }),
+    );
+    // Timings only when the segments are the whole text, so their offsets are right.
+    cues.push(segs.map((seg) => seg.text).join('') === text ? withTimes(cue, segs) : cue);
   }
   return cues;
 }

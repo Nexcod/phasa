@@ -136,6 +136,28 @@ export function responseStream(
   return sse(events);
 }
 
+const fakeWords = new Intl.Segmenter('th', { granularity: 'word' });
+
+/**
+ * A stand-in for `formatCaptions` (ADR 0019): the subtitles of the request, end to end, one line
+ * per sentence ending in ครับ or ค่ะ, words cut by ICU and joined with "|"; the English is "EN: "
+ * and the Thai.
+ */
+export function fakeFormatAnswer(message: string): { lines: { th: string; en: string }[] } {
+  const subtitles = message.split('Subtitles:\n')[1] ?? '';
+  const text = subtitles
+    .split('\n')
+    .filter((line) => !line.startsWith('#'))
+    .join('');
+  const sentences = text.split(/(?<=ครับ|ค่ะ)/u).filter((sentence) => sentence.trim() !== '');
+  return {
+    lines: sentences.map((sentence) => ({
+      th: [...fakeWords.segment(sentence)].map((part) => part.segment).join('|'),
+      en: `EN: ${sentence}`,
+    })),
+  };
+}
+
 export interface FakeOpenAi {
   handle(request: FakeRequest): Promise<FakeResponse>;
   /** As `fetch`, for unit tests. */
@@ -158,6 +180,8 @@ export interface FakeOpenAi {
     /** What `explainWord` / `translateCue` answer (the store screenshots set their own). */
     wordAnswer: object;
     lineAnswer: object;
+    /** What `formatCaptions` answers for a user message; {@link fakeFormatAnswer} by default. */
+    formatAnswer: (message: string) => object;
   };
   /** Makes every refresh token unusable (as after a revocation in ChatGPT settings). */
   revokeAll(): void;
@@ -184,6 +208,7 @@ export async function createFakeOpenAi(): Promise<FakeOpenAi> {
     ],
     wordAnswer: WORD_ANSWER,
     lineAnswer: LINE_ANSWER,
+    formatAnswer: fakeFormatAnswer,
   };
 
   const scopeOf = () =>
@@ -276,7 +301,15 @@ export async function createFakeOpenAi(): Promise<FakeOpenAi> {
       }
     }
     const format = (body.text as { format?: { name?: string } } | undefined)?.format?.name;
-    const answer = format === 'thai_line_translation' ? options.lineAnswer : options.wordAnswer;
+    const content = (body.input as { content?: unknown }[] | undefined)?.find(
+      (item) => typeof item.content === 'string',
+    )?.content;
+    const answer =
+      format === 'thai_subtitle_lines'
+        ? options.formatAnswer(typeof content === 'string' ? content : '')
+        : format === 'thai_line_translation'
+          ? options.lineAnswer
+          : options.wordAnswer;
     const text = JSON.stringify(answer);
     const stream = (content: string): FakeResponse => ({
       status: 200,
