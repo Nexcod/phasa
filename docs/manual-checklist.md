@@ -18,6 +18,8 @@ The release pass of plan §13 on the package users get. Push main, tag `v1.0.0` 
 folder and load that folder unpacked in a normal Chrome profile, with the other Phasa builds turned
 off. Its data starts empty: it is a new install.
 
+All items passed; the store published version 1.0.0 on 2026-12-03.
+
 - [x] **Package.** The release workflow is green. `chrome://extensions` shows the ภ icon, "Phasa —
       learn Thai from videos", version 1.0.0 and no "Errors" button. The toolbar icon is sharp in
       a light and in a dark Chrome theme.
@@ -39,9 +41,11 @@ off. Its data starts empty: it is a new install.
 - [x] **Listing and policy are true.** Read `docs/store/listing.md` and `PRIVACY.md` against this
       build: every feature, key, stored item and request they mention exists, and nothing else
       leaves the browser (service worker DevTools → Network while using AI).
-- [ ] **Submitted.** Chrome Web Store developer dashboard: new item, upload the zip, fill every
+- [x] **Submitted.** Chrome Web Store developer dashboard: new item, upload the zip, fill every
       tab from `docs/store/listing.md`, submit for review. Write down the date and, later, the
-      outcome; once published, add the store link to the README.
+      outcome; once published, add the store link to the README. **Published 2026-12-03** as
+      version 1.0.0:
+      https://chromewebstore.google.com/detail/phasa-%E2%80%94-learn-thai-from-v/gbinmbkfmohdhnlfhdbehckkhfiglaal
 
 ## Phase 6 — data and polish
 
